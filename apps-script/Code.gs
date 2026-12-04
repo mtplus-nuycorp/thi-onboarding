@@ -340,6 +340,7 @@ function goiY_(chon, da, moi) {
   if (!da.length) return 0;
   if (!chon.length) return round2_(-moi);          // bỏ trống: trừ cả điểm câu
   var k = chon.filter(function (c) { return da.indexOf(c) >= 0; }).length, w = chon.length - k;
+  if (w >= 2) return round2_(-moi);                 // sai từ 2 đáp án: trừ cả điểm câu
   return round2_(k / da.length * moi - w * TRU_SAI_TN);
 }
 

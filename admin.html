@@ -258,7 +258,7 @@
   }
 
   // TN: k = số đáp án đúng đã chọn, w = số đáp án chọn nhầm → điểm câu
-  function diemTN(k, w, nDA) { var t = T(); if (!k && !w) return -r2(t.moiTN); return r2(k / nDA * t.moiTN - w * t.truSai); }
+  function diemTN(k, w, nDA) { var t = T(); if ((!k && !w) || w >= 2) return -r2(t.moiTN); return r2(k / nDA * t.moiTN - w * t.truSai); }
   function infoTN(it) {
     var chon = String(it.traLoi || '').toUpperCase().replace(/[^A-D]/g, ''), da = String(it.dapAn || '').toUpperCase().replace(/[^A-D]/g, '');
     var sk = chon.split('').filter(function (c) { return da.indexOf(c) >= 0; }).length;
@@ -268,8 +268,8 @@
   function nutTay(it, th) {
     var m = r2(th.moiTN), muc = [
       [m, '✓ Đúng hết +' + f(m), 'on-ok'], [r2(th.moiTN / 2), 'Đúng 1 nửa +' + f(r2(th.moiTN / 2)), 'on-part'],
-      [-th.truSai, 'Sai 1 đáp án −' + f(th.truSai), 'on-bad'], [-2 * th.truSai, 'Sai 2 đáp án −' + f(2 * th.truSai), 'on-bad'],
-      [-m, 'Bỏ trống −' + f(m), 'on-bad']];
+      [r2(th.moiTN / 2 - th.truSai), 'Đúng 1 + sai 1 = ' + f(r2(th.moiTN / 2 - th.truSai)), 'on-part'],
+      [-th.truSai, 'Sai 1 đáp án −' + f(th.truSai), 'on-bad'], [-m, 'Sai 2 đáp án / bỏ trống −' + f(m), 'on-bad']];
     return muc.map(function (x) { return '<button class="seg' + (it.v === x[0] ? ' ' + x[2] : '') + '" data-set="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
       '<input type="number" class="gDiem" data-min="' + r2(-m - 2 * th.truSai) + '" data-max="' + m + '" step="0.01" value="' + (it.v == null ? '' : it.v) + '" placeholder="tự nhập" title="Nhập điểm câu (có thể âm), vd 0,13" style="width:100px">';
   }
@@ -290,7 +290,7 @@
     if (tn.length) {
       var th = T();
       h += '<h3 class="sec">Phần trắc nghiệm <span class="muted">(' + tn.length + ' câu · tối đa ' + f(th.maxTN) + ' điểm · mỗi câu tối đa ' + f(r2(th.moiTN)) + ')</span></h3>' +
-        '<p class="muted" style="font-size:13px;margin-top:-4px">Mỗi câu tối đa +' + f(r2(th.moiTN)) + ' · chọn sai mỗi đáp án −' + f(th.truSai) + ' · bỏ trống −' + f(r2(th.moiTN)) + ' · tổng trắc nghiệm thấp nhất 0. Câu đúng một phần: bấm "Đúng 1 nửa" hoặc tự nhập điểm (vd đúng 1/2 và chọn sai 1 = ' + f(r2(th.moiTN / 2 - th.truSai)) + ').<br>Phương án hiện đúng thứ tự A–D trên đề của thí sinh, ô có dấu tích ☑ là ô thí sinh đã chọn.</p>' +
+        '<p class="muted" style="font-size:13px;margin-top:-4px">Mỗi câu tối đa +' + f(r2(th.moiTN)) + ' · chọn sai 1 đáp án −' + f(th.truSai) + ' · sai 2 đáp án hoặc bỏ trống −' + f(r2(th.moiTN)) + ' · tổng trắc nghiệm thấp nhất 0. Câu đúng một phần: bấm "Đúng 1 nửa" hoặc tự nhập điểm (vd đúng 1/2 và chọn sai 1 = ' + f(r2(th.moiTN / 2 - th.truSai)) + ').<br>Phương án hiện đúng thứ tự A–D trên đề của thí sinh, ô có dấu tích ☑ là ô thí sinh đã chọn.</p>' +
         (HIEN_DAP_AN && tn.some(function (x) { return x.v == null; }) ? '<button class="btn-ghost btn-sm" id="btnTheoMay" style="margin-bottom:10px">Chấm theo gợi ý của máy cho các câu trắc nghiệm chưa chấm</button>' : '');
       tn.forEach(function (it) {
         stt++;
