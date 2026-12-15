@@ -27,7 +27,7 @@
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
         <div class="tabs" style="margin:0">
           <button class="tab on" data-tab="cham">Chấm bài theo phần</button>
-          <button class="tab" data-tab="rank">Bảng điểm & xếp hạng</button>
+          <button class="tab" data-tab="rank">Tổng điểm & xếp hạng</button>
           <button class="tab" data-tab="hard">Câu sai nhiều nhất</button>
           <button class="tab" data-tab="who">Ai sai cái gì</button>
           <button class="tab" data-tab="log">Lịch sử thi</button>
@@ -412,26 +412,48 @@
 
   // ----- Bảng xếp hạng -----
   function tRank() {
-    var phans = phansSel(), one = $('fPhan').value;
+    var one = $('fPhan').value, phans = one ? phansSel() : phansMo(), maxTong = phans.length * 10;
     var rows = nvSel().map(function (n) {
-      var cells = phans.map(function (p) { var l = kqOf(n.ma, p.ma); return { lan: l.length, best: best(l), dat: l.some(function (k) { return isDat(k.kq); }) }; });
+      var cells = phans.map(function (p) {
+        var l = kqOf(n.ma, p.ma);
+        return { lan: l.length, best: best(l), dat: l.some(function (k) { return isDat(k.kq); }), cho: l.length && best(l) == null };
+      });
       var thi = cells.filter(function (c) { return c.lan; });
-      var avg = thi.length ? thi.reduce(function (s, c) { return s + (c.best || 0); }, 0) / thi.length : null;
-      return { n: n, cells: cells, datN: cells.filter(function (c) { return c.dat; }).length, avg: avg, lan: cells.reduce(function (s, c) { return s + c.lan; }, 0) };
+      var cham = cells.filter(function (c) { return c.best != null; });
+      var tong = cham.length ? cham.reduce(function (s, c) { return s + c.best; }, 0) : null;   // tổng điểm cao nhất của từng phần, phần chưa thi/chưa chấm = 0
+      var avg = cham.length ? tong / cham.length : null;
+      return { n: n, cells: cells, tong: tong, datN: cells.filter(function (c) { return c.dat; }).length, avg: avg,
+        chamN: cham.length, choN: cells.filter(function (c) { return c.cho; }).length, thiN: thi.length,
+        lan: cells.reduce(function (s, c) { return s + c.lan; }, 0) };
     });
-    rows.sort(function (a, b) { return (b.datN - a.datN) || ((b.avg || -1) - (a.avg || -1)) || (a.lan - b.lan); });
+    // Xếp hạng theo TỔNG ĐIỂM các phần (cao xuống thấp); bằng điểm thì nhiều phần đạt hơn, rồi ít lượt thi hơn
+    rows.sort(function (a, b) { return ((b.tong == null ? -1 : b.tong) - (a.tong == null ? -1 : a.tong)) || (b.datN - a.datN) || (a.lan - b.lan); });
+    var hang = 0, truoc = null;
+    rows.forEach(function (r, i) {
+      if (r.tong == null) { r.hang = null; return; }
+      var key = r.tong + '|' + r.datN;
+      if (key !== truoc) { hang = i + 1; truoc = key; }   // đồng điểm thì đồng hạng
+      r.hang = hang;
+    });
+    var huy = function (h) { return h === 1 ? '🥇 1' : h === 2 ? '🥈 2' : h === 3 ? '🥉 3' : String(h); };
     var head = '<tr><th>Hạng</th><th>Mã NV</th><th>Tên</th><th>Nhóm</th>' +
-      phans.map(function (p) { return '<th title="' + esc(p.ten) + '">' + esc(p.ma) + (one ? ' · Điểm cao nhất' : '') + '</th>'; }).join('') +
-      (one ? '<th>Số lần thi</th>' : '<th>Số phần đạt</th><th>Điểm TB</th><th>Tổng lượt thi</th>') + '</tr>';
-    var body = rows.map(function (r, i) {
-      return '<tr><td><b>' + (r.lan ? i + 1 : '—') + '</b></td><td>' + esc(r.n.ma) + '</td><td>' + esc(r.n.ten) + '</td><td>' + esc(r.n.nhom) + '</td>' +
+      phans.map(function (p) { return '<th title="' + esc(p.ten) + '">' + esc(p.ma) + ' (/10)</th>'; }).join('') +
+      '<th style="background:#eef3fb">TỔNG ĐIỂM (/' + maxTong + ')</th>' +
+      (one ? '<th>Số lần thi</th>' : '<th>Số phần đạt</th><th>Đã chấm</th><th>Điểm TB/phần</th><th>Tổng lượt thi</th>') + '</tr>';
+    var body = rows.map(function (r) {
+      return '<tr><td data-v="' + (r.hang || 9999) + '"><b>' + (r.hang ? huy(r.hang) : '—') + '</b></td><td>' + esc(r.n.ma) + '</td><td>' + esc(r.n.ten) + '</td><td>' + esc(r.n.nhom) + '</td>' +
         r.cells.map(function (c) {
-          if (!c.lan) return '<td><span class="badge b-gray">Chưa thi</span></td>';
-          return '<td><span class="badge ' + (c.dat ? 'b-green' : 'b-red') + '">' + f(c.best) + '</span> <span class="muted" style="font-size:12px">' + c.lan + ' lần</span></td>';
+          if (!c.lan) return '<td data-v="-1"><span class="badge b-gray">Chưa thi</span></td>';
+          if (c.best == null) return '<td data-v="-0.5"><span class="badge b-amber">Chờ chấm</span> <span class="muted" style="font-size:12px">' + c.lan + ' lần</span></td>';
+          return '<td data-v="' + c.best + '"><span class="badge ' + (c.dat ? 'b-green' : 'b-red') + '">' + f(c.best) + '</span> <span class="muted" style="font-size:12px">' + c.lan + ' lần</span></td>';
         }).join('') +
-        (one ? '<td>' + r.lan + '</td>' : '<td>' + r.datN + '/' + phans.length + '</td><td>' + f(r.avg) + '</td><td>' + r.lan + '</td>') + '</tr>';
+        '<td data-v="' + (r.tong == null ? -1 : r.tong) + '" style="background:#f6f9fe"><b style="font-size:15px">' + f(r.tong) + '</b>' +
+          (r.tong != null && r.chamN < phans.length ? ' <span class="muted" style="font-size:12px">(' + r.chamN + '/' + phans.length + ' phần)</span>' : '') + '</td>' +
+        (one ? '<td>' + r.lan + '</td>' : '<td data-v="' + r.datN + '">' + r.datN + '/' + phans.length + '</td><td data-v="' + r.chamN + '">' + r.chamN + '/' + phans.length +
+          (r.choN ? ' <span class="badge b-amber">' + r.choN + ' chờ</span>' : '') + '</td><td>' + f(r.avg) + '</td><td>' + r.lan + '</td>') + '</tr>';
     }).join('');
-    return '<div class="scroll"><table class="sortable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+    return '<p class="muted" style="font-size:13px;margin-top:0">Tổng điểm = cộng điểm cao nhất (đã chấm) của từng phần đang chọn. Phần chưa thi hoặc chưa chấm tính 0. Xếp hạng theo tổng điểm; bằng điểm thì ai đạt nhiều phần hơn đứng trên, vẫn bằng nhau thì đồng hạng. Bấm tiêu đề cột để sắp xếp lại. Lọc "Phần" ở trên để xem riêng từng phần.</p>' +
+      '<div class="scroll"><table class="sortable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
   }
 
   // ----- Câu sai nhiều -----
